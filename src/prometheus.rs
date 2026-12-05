@@ -120,84 +120,59 @@ impl Collector for PhotoBacklogCollector {
             folder_ages_fam.get_or_create(&labels).set(min_mt);
         }
 
-        let totals_encoder = encoder
-            .encode_descriptor(
-                "photo_backlog_counts",
-                "Number of items in the photo backlog",
-                None,
-                totals_fam.metric_type(),
-            )
-            .expect("create totals_encoder");
+        let totals_encoder = encoder.encode_descriptor(
+            "photo_backlog_counts",
+            "Number of items in the photo backlog",
+            None,
+            totals_fam.metric_type(),
+        )?;
 
-        totals_fam
-            .encode(totals_encoder)
-            .expect("encode totals family");
+        totals_fam.encode(totals_encoder)?;
 
-        let errors_encoder = encoder
-            .encode_descriptor(
-                "photo_backlog_errors",
-                "Number of errors in the photo backlog",
-                None,
-                errors_fam.metric_type(),
-            )
-            .expect("create errors_encoder");
+        let errors_encoder = encoder.encode_descriptor(
+            "photo_backlog_errors",
+            "Number of errors in the photo backlog",
+            None,
+            errors_fam.metric_type(),
+        )?;
 
-        errors_fam
-            .encode(errors_encoder)
-            .expect("encode errors family");
+        errors_fam.encode(errors_encoder)?;
 
-        let folder_sizes_encoder = encoder
-            .encode_descriptor(
-                "photo_backlog_folder_sizes",
-                "Size of folders in the backlog",
-                None,
-                folder_sizes_fam.metric_type(),
-            )
-            .expect("create totals_encoder");
+        let folder_sizes_encoder = encoder.encode_descriptor(
+            "photo_backlog_folder_sizes",
+            "Size of folders in the backlog",
+            None,
+            folder_sizes_fam.metric_type(),
+        )?;
 
-        folder_sizes_fam
-            .encode(folder_sizes_encoder)
-            .expect("encode folder sizes");
+        folder_sizes_fam.encode(folder_sizes_encoder)?;
 
-        let folder_ages_encoder = encoder
-            .encode_descriptor(
-                "photo_backlog_folder_ages",
-                "Oldest file modification time in folder (Unix timestamp)",
-                None,
-                folder_ages_fam.metric_type(),
-            )
-            .expect("create totals_encoder");
+        let folder_ages_encoder = encoder.encode_descriptor(
+            "photo_backlog_folder_ages",
+            "Oldest file modification time in folder (Unix timestamp)",
+            None,
+            folder_ages_fam.metric_type(),
+        )?;
 
-        folder_ages_fam
-            .encode(folder_ages_encoder)
-            .expect("encode folder sizes");
+        folder_ages_fam.encode(folder_ages_encoder)?;
 
-        let ages_histogram_encoder = encoder
-            .encode_descriptor(
-                "photo_backlog_ages",
-                "Age of files in the backlog (relative to newest file)",
-                None,
-                backlog.ages_histogram.metric_type(),
-            )
-            .expect("create ages_histogram_encoderr");
+        let ages_histogram_encoder = encoder.encode_descriptor(
+            "photo_backlog_ages",
+            "Age of files in the backlog (relative to newest file)",
+            None,
+            backlog.ages_histogram.metric_type(),
+        )?;
 
-        backlog
-            .ages_histogram
-            .encode(ages_histogram_encoder)
-            .expect("encode ages_histogram");
+        backlog.ages_histogram.encode(ages_histogram_encoder)?;
 
         let elapsed_gauge = ConstGauge::new(instant.elapsed().as_secs_f64());
-        let elapsed_encoder = encoder
-            .encode_descriptor(
-                PROCESSING_TIME_NAME,
-                PROCESSING_TIME_HELP,
-                None,
-                elapsed_gauge.metric_type(),
-            )
-            .expect("register gauge");
-        elapsed_gauge
-            .encode(elapsed_encoder)
-            .expect("encode elapsed");
+        let elapsed_encoder = encoder.encode_descriptor(
+            PROCESSING_TIME_NAME,
+            PROCESSING_TIME_HELP,
+            None,
+            elapsed_gauge.metric_type(),
+        )?;
+        elapsed_gauge.encode(elapsed_encoder)?;
         Ok(())
     }
 }
