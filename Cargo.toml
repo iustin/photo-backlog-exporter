@@ -10,6 +10,11 @@ default-run = "oneshot"
 strip = true
 lto = true
 
+[lints.clippy]
+# Propagate errors with `?`; use `expect()` for real invariants. Tests are
+# allowed to unwrap (see clippy.toml).
+unwrap_used = "warn"
+
 [dependencies]
 axum = "0.8.8"
 tokio = { version = "1", features = ["full"] }
