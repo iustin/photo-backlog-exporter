@@ -47,12 +47,21 @@ Prefer functional style over imperative style (e.g. matching on list contents
 rather than indexing into lists). Do not add unsafe code unless absolutely
 needed and confirmed by the user.
 
+Error handling: propagate errors with `?` wherever the function can return a
+`Result` (or `Option`), so the caller decides how to handle them. Use
+`expect("why this cannot fail")` only for real invariants, where failing means
+a bug. Do not use `unwrap()` outside tests; clippy's `unwrap_used` lint
+enforces this.
+
 ## Tests
 
 - Run tests with `make all`
 - That target runs `cargo llvm-cov`, writes `lcov.info`, and needs
   `cargo-llvm-cov` installed
-- CI's test job is plain `cargo test`. Coverage in CI is a separate job
+- `make all` also runs `make lint` (`cargo clippy --all-targets -- -D
+  warnings`), which must pass
+- CI's test job is plain `cargo test` plus clippy. Coverage in CI is a separate
+  job
 
 Always add tests when adding new features, or even when changing existing code.
 Follow the existing test style (`rstest`, `speculoos`, `assert_cmd`).
