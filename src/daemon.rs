@@ -1,7 +1,12 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use axum::{http::header, response::IntoResponse, routing::get, Router};
+use axum::{
+    http::{header, StatusCode},
+    response::{IntoResponse, Response},
+    routing::get,
+    Router,
+};
 use prometheus_client::registry::Registry;
 use tokio::net::TcpListener;
 
@@ -32,9 +37,18 @@ pub async fn run_daemon(addr: SocketAddr, app: Router) -> Result<(), String> {
 }
 
 // metrics handler
-async fn metrics(registry: Arc<Registry>) -> impl IntoResponse {
-    let buffer = prometheus::encode_registry(&registry).unwrap();
-    ([(header::CONTENT_TYPE, prometheus::CONTENT_TYPE)], buffer)
+async fn metrics(registry: Arc<Registry>) -> Response {
+    match prometheus::encode_registry(&registry) {
+        Ok(buffer) => ([(header::CONTENT_TYPE, prometheus::CONTENT_TYPE)], buffer).into_response(),
+        Err(e) => {
+            log::error!("Failed to encode metrics: {e}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to encode metrics\n",
+            )
+                .into_response()
+        }
+    }
 }
 
 #[cfg(test)]
@@ -48,6 +62,27 @@ mod tests {
     use tokio::net::TcpListener;
 
     use crate::{cli, daemon::run_daemon};
+
+    /// A collector that always fails to encode.
+    #[derive(Debug)]
+    struct FailingCollector;
+
+    impl prometheus_client::collector::Collector for FailingCollector {
+        fn encode(
+            &self,
+            _encoder: prometheus_client::encoding::DescriptorEncoder,
+        ) -> Result<(), std::fmt::Error> {
+            Err(std::fmt::Error)
+        }
+    }
+
+    #[tokio::test]
+    async fn test_metrics_encode_error() {
+        let mut registry = prometheus_client::registry::Registry::default();
+        registry.register_collector(Box::new(FailingCollector));
+        let response = super::metrics(std::sync::Arc::new(registry)).await;
+        assert_that!(response.status()).is_equal_to(axum::http::StatusCode::INTERNAL_SERVER_ERROR);
+    }
 
     #[tokio::test]
     async fn test_metrics() {
