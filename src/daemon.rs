@@ -1,18 +1,15 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use axum::{routing::get, Router};
-use prometheus_client::{encoding::text::encode, registry::Registry};
+use axum::{http::header, response::IntoResponse, routing::get, Router};
+use prometheus_client::registry::Registry;
 use tokio::net::TcpListener;
 
-use crate::cli;
+use crate::{cli, prometheus};
 
 pub fn build_app(opts: cli::CliOptions) -> (SocketAddr, Router) {
     let addr = SocketAddr::from((opts.listen, opts.port));
-    let collector = Box::new(cli::collector_from_args(opts));
-    let mut registry = Registry::default();
-    registry.register_collector(collector);
-    let r2 = Arc::new(registry);
+    let r2 = Arc::new(prometheus::registry_for(cli::collector_from_args(opts)));
 
     // build our application with a route
     let app = Router::new().route(
@@ -35,10 +32,9 @@ pub async fn run_daemon(addr: SocketAddr, app: Router) -> Result<(), String> {
 }
 
 // metrics handler
-async fn metrics(registry: Arc<Registry>) -> String {
-    let mut buffer = String::new();
-    encode(&mut buffer, &registry).unwrap();
-    buffer
+async fn metrics(registry: Arc<Registry>) -> impl IntoResponse {
+    let buffer = prometheus::encode_registry(&registry).unwrap();
+    ([(header::CONTENT_TYPE, prometheus::CONTENT_TYPE)], buffer)
 }
 
 #[cfg(test)]
@@ -65,11 +61,14 @@ mod tests {
         let server = TestServer::new(app);
         let response = server.get("/metrics").await;
         response.assert_status_ok();
+        response.assert_header("content-type", "text/plain; version=0.0.4; charset=utf-8");
         let raw_text = response.text();
         assert_that!(raw_text).contains("photo_backlog_counts{kind=\"folders\"} 1");
         assert_that!(raw_text).contains("photo_backlog_counts{kind=\"photos\"} 2");
         assert_that!(raw_text).contains("photo_backlog_ages_count 2");
         assert_that!(raw_text).contains("photo_backlog_processing_time_seconds ");
+        // OpenMetrics-only marker, must not be in the Prometheus text format.
+        assert_that!(raw_text).does_not_contain("# EOF");
     }
 
     #[tokio::test]

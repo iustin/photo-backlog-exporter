@@ -8,7 +8,7 @@ use std::sync::atomic::AtomicU64;
 use std::time::Instant;
 
 use prometheus_client::collector::Collector;
-use prometheus_client::encoding::text::encode;
+use prometheus_client::encoding::prometheus_text;
 use prometheus_client::encoding::DescriptorEncoder;
 use prometheus_client::encoding::EncodeMetric;
 use prometheus_client::encoding::{EncodeLabelSet, EncodeLabelValue, LabelValueEncoder};
@@ -138,7 +138,7 @@ impl Collector for PhotoBacklogCollector {
                 "photo_backlog_errors",
                 "Number of errors in the photo backlog",
                 None,
-                totals_fam.metric_type(),
+                errors_fam.metric_type(),
             )
             .expect("create errors_encoder");
 
@@ -202,11 +202,26 @@ impl Collector for PhotoBacklogCollector {
     }
 }
 
-pub fn encode_to_text(collector: PhotoBacklogCollector) -> Result<String, std::fmt::Error> {
+/// The `Content-Type` of the output of [`encode_registry`].
+pub const CONTENT_TYPE: &str = prometheus_text::CONTENT_TYPE;
+
+/// Builds a registry holding just the given collector.
+pub fn registry_for(collector: PhotoBacklogCollector) -> Registry {
     let mut registry = Registry::default();
     registry.register_collector(Box::new(collector));
+    registry
+}
+
+/// Encodes the registry in the Prometheus text format (version 0.0.4),
+/// which is what both Prometheus scrapes and node-exporter's textfile
+/// collector expect.
+pub fn encode_registry(registry: &Registry) -> Result<String, std::fmt::Error> {
     let mut buffer = String::new();
-    encode(&mut buffer, &registry).and(Ok(buffer))
+    prometheus_text::encode(&mut buffer, registry).and(Ok(buffer))
+}
+
+pub fn encode_to_text(collector: PhotoBacklogCollector) -> Result<String, std::fmt::Error> {
+    encode_registry(&registry_for(collector))
 }
 
 #[cfg(test)]
@@ -281,5 +296,8 @@ mod tests {
         assert_that!(buffer).contains(ages_string);
         assert_that!(buffer).contains("photo_backlog_errors{kind=\"scan\"} 0");
         assert_that!(buffer).contains("photo_backlog_errors{kind=\"ownership\"} 0");
+        assert_that!(buffer).contains("# TYPE photo_backlog_errors gauge\n");
+        // OpenMetrics-only marker, must not be in the Prometheus text format.
+        assert_that!(buffer).does_not_contain("# EOF");
     }
 }

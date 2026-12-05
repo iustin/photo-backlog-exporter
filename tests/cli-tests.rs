@@ -78,7 +78,9 @@ fn test_permissions_check() {
         ))
         .stdout(predicate::str::contains(
             "photo_backlog_folder_sizes{path=\".\"} 2",
-        ));
+        ))
+        // Prometheus text format, not OpenMetrics, for node-exporter.
+        .stdout(predicate::str::contains("# EOF").not());
 }
 
 #[test]
