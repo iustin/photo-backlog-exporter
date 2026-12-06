@@ -31,7 +31,7 @@ features = ["auto-color", "humantime"]
 
 [dev-dependencies]
 tempfile = "3.10.1"
-rstest = "0.28.0"
+rstest = "0.29.1"
 speculoos = "0.13.0"
 axum-test = "21.1.0"
 testing_logger = "0.1.1"
