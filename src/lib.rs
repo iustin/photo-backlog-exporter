@@ -1,14 +1,13 @@
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::fs::Metadata;
 use std::option::Option;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use log::{info, warn};
 use regex::Regex;
-use walkdir::WalkDir;
+use walkdir::os::unix::MetadataExt;
+use walkdir::{Metadata, WalkDir};
 
 use prometheus_client::encoding::{EncodeLabelValue, LabelValueEncoder};
 use prometheus_client::metrics::histogram::Histogram;
@@ -666,6 +665,20 @@ mod tests {
         assert_that!(ignored_mtime > newer_mtime).is_true();
         assert_that!(backlog.newest_mtime).is_equal_to(newer_mtime);
         check_backlog(&backlog, 1, 2, 0, 0, 0, 1);
+    }
+
+    #[rstest]
+    fn relative_age_from_walkdir_metadata(test_data: TestData) {
+        let path = add_file(test_data.temp_dir.path(), "photo.nef");
+        let base =
+            std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+        let day = std::time::Duration::from_secs(86_400);
+        set_mtime(&path, base);
+        let metadata = walkdir::metadata(&path).expect("stat file with walkdir");
+        assert_that!(crate::relative_age(base + day, &metadata)).is_equal_to(day);
+        assert_that!(crate::relative_age(base, &metadata)).is_equal_to(std::time::Duration::ZERO);
+        assert_that!(crate::relative_age(base - day, &metadata))
+            .is_equal_to(std::time::Duration::ZERO);
     }
     #[rstest]
     fn file_in_root_dir(test_data: TestData, mut backlog: Backlog) {
